@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RATHORE ADMIN PANEL</title>
+
+<style>
+body{
+  font-family:Arial;
+  background:#000;
+  color:#00ff41;
+  padding:20px;
+}
+
+.container{
+  max-width:700px;
+  margin:auto;
+}
+
+.card{
+  border:1px solid #00ff41;
+  padding:20px;
+  border-radius:10px;
+  margin-bottom:20px;
+}
+
+input,button{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  background:#111;
+  color:#00ff41;
+  border:1px solid #00ff41;
+}
+
+button{
+  cursor:pointer;
+}
+
+.keyItem{
+  border:1px dashed #00ff41;
+  padding:10px;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🔑 RATHORE KEY ADMIN</h2>
+
+<div class="card">
+<input id="deviceId" placeholder="Device ID">
+<input id="days" type="number" placeholder="Validity Days">
+
+<button onclick="createKey()">Generate Key</button>
+</div>
+
+<div class="card">
+<h3>Generated Keys</h3>
+<div id="keyList"></div>
+</div>
+
+</div>
+
+<script>
+
+/* ===== EXACT SAME LOGIC FROM YOUR APP ===== */
+
+const SECRET_SALT="RATHORE_GOD_MODE_SECURE_V40";
+
+/* SAME HASH FUNCTION */
+function simpleHash(str){
+  let hash=0;
+  for(let i=0;i<str.length;i++){
+    const char=str.charCodeAt(i);
+    hash=(hash<<5)-hash+char;
+    hash|=0;
+  }
+  return Math.abs(hash).toString(16); // ⭐ HEX IMPORTANT
+}
+
+/* KEY GENERATOR */
+function generateKey(deviceId,days){
+  let expiry=new Date();
+  expiry.setDate(expiry.getDate()+days);
+
+  const expiryDate=expiry.toISOString().split("T")[0];
+
+  const signature=simpleHash(
+    deviceId+expiryDate+SECRET_SALT
+  );
+
+  return {
+    key:btoa(expiryDate+"|"+signature),
+    expiry:expiryDate
+  };
+}
+
+/* STORAGE */
+
+function getKeys(){
+  return JSON.parse(localStorage.getItem("keys")||"[]");
+}
+
+function saveKeys(data){
+  localStorage.setItem("keys",JSON.stringify(data));
+}
+
+/* CREATE KEY */
+
+function createKey(){
+  const deviceId=document.getElementById("deviceId").value.trim();
+  const days=parseInt(document.getElementById("days").value);
+
+  if(!deviceId || !days){
+    alert("Enter device id and days");
+    return;
+  }
+
+  const result=generateKey(deviceId,days);
+
+  let keys=getKeys();
+  keys.push({
+    id:Date.now(),
+    deviceId,
+    key:result.key,
+    expiry:result.expiry
+  });
+
+  saveKeys(keys);
+  renderKeys();
+}
+
+/* EXTEND KEY */
+
+function extendKey(id){
+  let days=prompt("Extend validity (days):");
+  if(!days) return;
+
+  let keys=getKeys();
+
+  keys=keys.map(k=>{
+    if(k.id===id){
+      const result=generateKey(k.deviceId,parseInt(days));
+      k.key=result.key;
+      k.expiry=result.expiry;
+    }
+    return k;
+  });
+
+  saveKeys(keys);
+  renderKeys();
+}
+
+/* DELETE */
+
+function deleteKey(id){
+  let keys=getKeys().filter(k=>k.id!==id);
+  saveKeys(keys);
+  renderKeys();
+}
+
+/* RENDER */
+
+function renderKeys(){
+  const box=document.getElementById("keyList");
+  box.innerHTML="";
+
+  const keys=getKeys();
+
+  if(keys.length===0){
+    box.innerHTML="No keys";
+    return;
+  }
+
+  keys.forEach(k=>{
+    box.innerHTML+=`
+    <div class="keyItem">
+    Device: ${k.deviceId}<br>
+    Key: ${k.key}<br>
+    Expiry: ${k.expiry}<br>
+    <button onclick="extendKey(${k.id})">Extend</button>
+    <button onclick="deleteKey(${k.id})">Delete</button>
+    </div>`;
+  });
+}
+
+renderKeys();
+
+</script>
+
+</body>
+</html>
